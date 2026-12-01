@@ -1,9 +1,9 @@
 # ai-api-testing
 
-API regression for the public [Swagger Petstore](https://petstore3.swagger.io/) (OpenAPI 3.0, v1.0.27).
+API regression for the public [Swagger Petstore](https://petstore.swagger.io/) (Swagger 2.0, v1.0.7).
 
-- Base URL: `https://petstore3.swagger.io/api/v3`
-- OpenAPI: https://petstore3.swagger.io/api/v3/openapi.json
+- Base URL: `https://petstore.swagger.io/v2`
+- Spec: https://petstore.swagger.io/v2/swagger.json
 
 ## What is tested
 
@@ -19,6 +19,7 @@ API regression for the public [Swagger Petstore](https://petstore3.swagger.io/) 
 Every request checks the status code per the OpenAPI docs, the response body against the Pet JSON schema, content type, response time, and consistency of the data between steps.
 
 Notes:
+- The v2 spec documents only error codes for `POST`/`PUT`/`DELETE` (405/404); success is asserted as 200 based on actual behavior.
 - `baseUrl` is a collection variable; override it to test another environment.
 - `petId` is generated in the pre-request script of step 1 (unique, no fixed test data) and removed at the end of the run.
 - The collection deletes the pet it created. Petstore is a shared public demo, so occasional flakiness is possible.
@@ -35,10 +36,10 @@ npx newman run collections/petstore-collection.json \
   --reporter-json-export results/results.json
 ```
 
-Override the base URL:
+Override the base URL (note: the v3 service uses different response messages, so some checks may need adjusting):
 
 ```sh
-npx newman run collections/petstore-collection.json --env-var baseUrl=https://example.com/api/v3
+npx newman run collections/petstore-collection.json --env-var baseUrl=https://petstore3.swagger.io/api/v3
 ```
 
 ## Layout

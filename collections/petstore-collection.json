@@ -1,13 +1,13 @@
 {
   "info": {
     "name": "Petstore API regression",
-    "description": "Pet lifecycle: create, get, update, get, delete, verify deletion. Source: https://petstore3.swagger.io/api/v3/openapi.json (Swagger Petstore 1.0.27).",
+    "description": "Pet lifecycle: create, get, update, get, delete, verify deletion. Source: https://petstore.swagger.io/v2/swagger.json (Swagger Petstore 1.0.7).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     {
       "key": "baseUrl",
-      "value": "https://petstore3.swagger.io/api/v3",
+      "value": "https://petstore.swagger.io/v2",
       "type": "string"
     }
   ],
@@ -79,7 +79,7 @@
             }
           }
         },
-        "description": "addPet: 200 with Pet body"
+        "description": "addPet: 200 with Pet body (v2 spec documents only 405)"
       }
     },
     {
@@ -179,7 +179,7 @@
             }
           }
         },
-        "description": "updatePet: 200 with Pet body"
+        "description": "updatePet: 200 with Pet body (v2 spec documents 400/404/405)"
       }
     },
     {
@@ -237,7 +237,7 @@
             "exec": [
               "pm.test('Status is 200 (deletePet)', function () { pm.response.to.have.status(200); });",
               "pm.test('Response time < 3000 ms', function () { pm.expect(pm.response.responseTime).to.be.below(3000); });",
-              "pm.test('Response confirms deletion', function () { pm.expect(pm.response.text()).to.match(/pet deleted/i); });"
+              "pm.test('Response message echoes the deleted petId', function () { pm.expect(pm.response.json().message).to.eql(pm.collectionVariables.get('petId')); });"
             ]
           }
         }
@@ -260,7 +260,7 @@
             "{{petId}}"
           ]
         },
-        "description": "deletePet: 200 (cleanup)"
+        "description": "deletePet: 200 (cleanup; v2 spec documents 400/404)"
       }
     },
     {
@@ -274,7 +274,7 @@
               "pm.test('Status is 404 (pet no longer exists)', function () { pm.response.to.have.status(404); });",
               "pm.test('Response time < 3000 ms', function () { pm.expect(pm.response.responseTime).to.be.below(3000); });",
               "pm.test('Body does not contain the deleted pet', function () { pm.expect(pm.response.text()).to.not.include(pm.collectionVariables.get('petNameUpdated')); });",
-              "pm.test('Body reports Pet not found', function () { pm.expect(pm.response.text()).to.match(/pet not found/i); });",
+              "pm.test('Body reports Pet not found', function () { pm.expect(pm.response.json().message).to.match(/pet not found/i); });",
               "// Cleanup of collection state",
               "['petId','petName','petNameUpdated'].forEach(function (k) { pm.collectionVariables.unset(k); });"
             ]
