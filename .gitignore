@@ -1,0 +1,17 @@
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
+# Dependencies
+node_modules/
+
+# Test run artifacts (keep the folders via .gitkeep)
+results/*
+reports/*
+!results/.gitkeep
+!reports/.gitkeep
+
+# Secrets
+.env
+*.env
