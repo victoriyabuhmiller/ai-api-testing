@@ -6,13 +6,54 @@ on:
     paths:
       - 'collections/**'
       - '.github/workflows/newman.yml'
+      - '.github/scripts/**'
+  schedule:
+    # Every Monday at 07:00 UTC. Runs only if Jira has tickets to verify (see jira-gate).
+    - cron: '0 7 * * 1'
   workflow_dispatch:
+    inputs:
+      jira_gate:
+        description: 'Check Jira first (same logic as the weekly schedule): run only if api-testing tickets are in Ready for QA'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
+env:
+  JIRA_BASE_URL: https://victoriyabuhmiller.atlassian.net
+  # Label and status names verified against the live Jira project (KAN).
+  JIRA_JQL: 'project = KAN AND labels = "api-testing" AND status = "Ready for QA" ORDER BY key'
+
 jobs:
+  jira-gate:
+    # Only the weekly schedule and a manual run with jira_gate=true consult Jira.
+    # Push and a plain manual run skip this job and run the regression directly.
+    if: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.jira_gate) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      has_tickets: ${{ steps.gate.outputs.has_tickets }}
+      count: ${{ steps.gate.outputs.count }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check Jira for tickets in Ready for QA
+        id: gate
+        env:
+          JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+        run: .github/scripts/jira-gate.sh
+
   newman:
+    needs: jira-gate
+    # Run when the gate was not used (push / plain manual run), or when it passed
+    # and found tickets. If the gate failed, newman is skipped and the run is red.
+    if: >-
+      ${{ !cancelled() && (
+        needs.jira-gate.result == 'skipped' ||
+        (needs.jira-gate.result == 'success' && needs.jira-gate.outputs.has_tickets == 'true')
+      ) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -58,7 +99,8 @@ jobs:
 
   deploy-pages:
     # Publish the report on main even when assertions fail (the newman job is red),
-    # but not when it was cancelled or never started.
+    # but only when newman really ran: not when it was skipped (gate found no tickets
+    # or failed), cancelled, or never started.
     needs: newman
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (needs.newman.result == 'success' || needs.newman.result == 'failure') }}
     runs-on: ubuntu-latest

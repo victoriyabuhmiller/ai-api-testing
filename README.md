@@ -44,12 +44,53 @@ npx newman run collections/petstore-collection.json --env-var baseUrl=https://pe
 
 ## CI and reports
 
-The workflow `.github/workflows/newman.yml` ("API regression (Newman)") runs on every push to `main` that changes `collections/**` or the workflow, and manually via **Actions → API regression (Newman) → Run workflow**.
+The workflow `.github/workflows/newman.yml` ("API regression (Newman)") runs in the cloud on GitHub Actions:
+
+| Trigger | Jira check | Result |
+|---|---|---|
+| Push to `main` changing `collections/**`, the workflow or `.github/scripts/**` | no | regression runs |
+| Manual run (**Actions → API regression (Newman) → Run workflow**), `jira_gate` off (default) | no | regression runs |
+| Manual run with `jira_gate` on | yes | regression runs only if Jira has matching tickets (use it to test the gate logic) |
+| Weekly schedule: every Monday at 07:00 UTC | yes | regression runs only if Jira has matching tickets |
+
+Scheduled runs only start from the default branch (`main`). GitHub may delay them by several minutes under load.
+
+### Jira gate
+
+The `jira-gate` job runs before `newman` on the schedule and on manual runs with `jira_gate`. It looks for tickets in Jira project `KAN` with this JQL (the label and status names were checked against the live project):
+
+```
+project = KAN AND labels = "api-testing" AND status = "Ready for QA" ORDER BY key
+```
+
+What it does (`.github/scripts/jira-gate.sh`):
+
+1. Fails if the `JIRA_EMAIL` or `JIRA_API_TOKEN` secret is missing. A scheduled run without secrets is red, never silently skipped.
+2. Checks the login with `GET /rest/api/3/myself` and fails unless it returns HTTP 200 with a real Atlassian `accountId`. Jira can answer anonymously with 200 and 0 issues, so a search result is not trusted before this check passes.
+3. Searches with `POST /rest/api/3/search/jql`.
+4. Writes the found tickets, with links, to the run summary.
+5. With tickets, `newman` runs. With none, `newman` and `deploy-pages` are skipped and the run is green. If the gate itself fails, the run is red.
+
+Secrets (Settings → Secrets and variables → Actions):
+
+| Secret | Value |
+|---|---|
+| `JIRA_EMAIL` | Atlassian account email of the person who created the API token |
+| `JIRA_API_TOKEN` | classic API token from https://id.atlassian.com/manage-profile/security/api-tokens (**Create API token**, not "with scopes") |
+
+```sh
+gh secret set JIRA_EMAIL -R victoriyabuhmiller/ai-api-testing
+gh secret set JIRA_API_TOKEN -R victoriyabuhmiller/ai-api-testing
+```
+
+Each command prompts for the value, so the token does not end up in shell history.
+
+To test the gate: run the workflow manually with `jira_gate` on. Move a `KAN` ticket with the `api-testing` label to **Ready for QA** to see the regression start, or leave none there to see it skipped. Change `JIRA_BASE_URL` and `JIRA_JQL` at the top of the workflow to point it at another project.
 
 Each run produces:
 - `newman-report` artifact: raw JSON report
 - `newman-html-report` artifact: HTML report ([htmlextra](https://github.com/DannyDainton/newman-reporter-htmlextra))
-- On `main`, the HTML report is published to GitHub Pages by a separate `deploy-pages` job, **even when assertions fail**:
+- On `main`, the HTML report is published to GitHub Pages by a separate `deploy-pages` job, **even when assertions fail**, but only if `newman` actually ran (not when the Jira gate skipped it or failed):
   https://victoriyabuhmiller.github.io/ai-api-testing/
 
 Pages must use *Settings → Pages → Source: GitHub Actions*.
@@ -59,5 +100,6 @@ Pages must use *Settings → Pages → Source: GitHub Actions*.
 | Path | Purpose |
 |---|---|
 | `collections/` | Postman collection |
+| `.github/scripts/` | CI helper scripts (`jira-gate.sh`) |
 | `results/` | Raw run output (git-ignored) |
 | `reports/` | Generated reports (git-ignored) |
