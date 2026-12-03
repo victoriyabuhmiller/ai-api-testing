@@ -27,7 +27,7 @@ fail() {
   exit 1
 }
 
-# 1. Secrets must be present. A scheduled run without them must fail, not skip.
+# 1. Secrets must be present. A run without them must fail, not skip.
 if [[ -z "${JIRA_EMAIL:-}" || -z "${JIRA_API_TOKEN:-}" ]]; then
   fail "Secrets JIRA_EMAIL and/or JIRA_API_TOKEN are not set. Add them in Settings -> Secrets and variables -> Actions."
 fi

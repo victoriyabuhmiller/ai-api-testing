@@ -51,13 +51,19 @@ The workflow `.github/workflows/newman.yml` ("API regression (Newman)") runs in 
 | Push to `main` changing `collections/**`, the workflow or `.github/scripts/**` | no | regression runs |
 | Manual run (**Actions → API regression (Newman) → Run workflow**), `jira_gate` off (default) | no | regression runs |
 | Manual run with `jira_gate` on | yes | regression runs only if Jira has matching tickets (use it to test the gate logic) |
-| Weekly schedule: every Monday at 07:00 UTC | yes | regression runs only if Jira has matching tickets |
 
-Scheduled runs only start from the default branch (`main`). GitHub may delay them by several minutes under load.
+There is currently **no schedule**. The weekly run (Mondays 07:00 UTC, gated by Jira) was removed. To bring it back, add this under `on:` in the workflow and add `github.event_name == 'schedule' ||` to the `jira-gate` `if:` condition:
+
+```yaml
+  schedule:
+    - cron: '0 7 * * 1'
+```
+
+Scheduled runs only start from the default branch (`main`).
 
 ### Jira gate
 
-The `jira-gate` job runs before `newman` on the schedule and on manual runs with `jira_gate`. It looks for tickets in Jira project `KAN` with this JQL (the label and status names were checked against the live project):
+The `jira-gate` job runs before `newman` on manual runs with `jira_gate`. It looks for tickets in Jira project `KAN` with this JQL (the label and status names were checked against the live project):
 
 ```
 project = KAN AND labels = "api-testing" AND status = "Ready for QA" ORDER BY key
@@ -65,7 +71,7 @@ project = KAN AND labels = "api-testing" AND status = "Ready for QA" ORDER BY ke
 
 What it does (`.github/scripts/jira-gate.sh`):
 
-1. Fails if the `JIRA_EMAIL` or `JIRA_API_TOKEN` secret is missing. A scheduled run without secrets is red, never silently skipped.
+1. Fails if the `JIRA_EMAIL` or `JIRA_API_TOKEN` secret is missing. A run without secrets is red, never silently skipped.
 2. Checks the login with `GET /rest/api/3/myself` and fails unless it returns HTTP 200 with a real Atlassian `accountId`. Jira can answer anonymously with 200 and 0 issues, so a search result is not trusted before this check passes.
 3. Searches with `POST /rest/api/3/search/jql`.
 4. Writes the found tickets, with links, to the run summary.

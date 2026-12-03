@@ -7,13 +7,10 @@ on:
       - 'collections/**'
       - '.github/workflows/newman.yml'
       - '.github/scripts/**'
-  schedule:
-    # Every Monday at 07:00 UTC. Runs only if Jira has tickets to verify (see jira-gate).
-    - cron: '0 7 * * 1'
   workflow_dispatch:
     inputs:
       jira_gate:
-        description: 'Check Jira first (same logic as the weekly schedule): run only if api-testing tickets are in Ready for QA'
+        description: 'Check Jira first (manual check of the gate logic): run only if api-testing tickets are in Ready for QA'
         type: boolean
         default: false
 
@@ -27,9 +24,9 @@ env:
 
 jobs:
   jira-gate:
-    # Only the weekly schedule and a manual run with jira_gate=true consult Jira.
+    # Only a manual run with jira_gate=true consults Jira.
     # Push and a plain manual run skip this job and run the regression directly.
-    if: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.jira_gate) }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.jira_gate }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
